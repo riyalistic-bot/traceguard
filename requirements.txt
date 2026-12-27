@@ -1,3 +1,5 @@
 scapy
 pandas
 pytest
+flask
+plotly

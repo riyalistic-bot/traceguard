@@ -31,7 +31,7 @@ def parse_packet(number, pkt):
 
 def read_pcap(path):
     # PcapReader reads one packet at a time; "number" matches Wireshark's "No."
-    with PcapReader(str(path)) as reader:
+    with open(path, "rb") as handle, PcapReader(handle) as reader:
         rows = [parse_packet(i, p) for i, p in enumerate(reader, start=1)]
     df = pd.DataFrame(rows, columns=COLUMNS)
     return df.astype({"src_port": "Int64", "dst_port": "Int64"})
