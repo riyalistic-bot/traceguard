@@ -1,92 +1,52 @@
-# FindIt AI — AI-Based Lost & Found
+# TraceGuard
 
-An AI system that matches lost items to found items using photo similarity, combined
-with location and time signals. Built with a CLIP-backed Siamese comparison head,
-FastAPI, and PostgreSQL + pgvector.
+A Python tool that analyzes PCAP/PCAPNG files and explains suspicious network activity: **detection + evidence + explanation**. It has a command line and a local web dashboard.
 
-## Why this architecture
+## Features
+- Packet and two-way flow analysis
+- Three rule-based detectors, with evidence packet numbers that match Wireshark
+- Severity levels for alerts
+- Flask dashboard with protocol and top-source charts
 
-Training a Siamese network from raw pixels needs thousands of matched image pairs —
-far more than a college campus generates in a year. Instead, this project uses a
-**frozen pretrained CLIP encoder** as the visual backbone (it already understands
-general object similarity) and trains only a small **comparison head** on top. This
-gives good matches from day one and can be fine-tuned further as real campus data
-accumulates.
+| Detector | Rule |
+|---|---|
+| Port scan | SYNs to 10+ ports on one host within 10 s |
+| Horizontal scan | Connections not accepted by 15+ hosts on one port within 60 s |
+| Beaconing | 6+ TCP connections to one service, average gap 5 s or more, variation 0.1 or less |
 
-```
-Lost photo ─┐
-            ├─> CLIP encoder ─> embeddings ─> Siamese head ─> image similarity
-Found photo ┘                                                       │
-                                                                      v
-                          location decay + time decay + category ─> final score
-                                                                      │
-                                                                      v
-                                          pgvector nearest-neighbor ranking
-```
+## Setup (Windows PowerShell)
 
-## Project structure
+    py -3.13 -m venv .venv
+    .venv\Scripts\Activate.ps1
+    python -m pip install -r requirements.txt
 
-```
-findit-ai/
-├── app/
-│   ├── main.py          FastAPI app and endpoints
-│   ├── model.py          CLIP embedding + Siamese comparison head
-│   ├── matching.py       Score fusion: image + location + time + category
-│   ├── database.py       SQLAlchemy models + pgvector setup
-│   └── schemas.py        Pydantic request/response models
-├── requirements.txt
-├── .env.example
-└── README.md
-```
+## Usage
 
-## Setup
+    python make_sample.py
+    python -m traceguard.main sample.pcap --json alerts.json
+    python -m traceguard.analyzer sample.pcap --csv packets.csv
+    python -m traceguard.flows sample.pcap --csv flows.csv
+    python -m pytest
 
-```bash
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+The sample is synthetic and should produce one MEDIUM port scan alert.
 
-# Postgres with pgvector extension must be running; see .env.example
-createdb findit
-psql findit -c "CREATE EXTENSION IF NOT EXISTS vector;"
-
-cp .env.example .env   # fill in DATABASE_URL
-
-uvicorn app.main:app --reload
-```
-
-Visit `http://localhost:8000/docs` for the interactive API docs.
-
-## Core endpoints
-
-| Method | Path | Purpose |
-|---|---|---|
-| POST | `/lost` | Submit a lost item report (photo + metadata) |
-| POST | `/found` | Submit a found item report (photo + metadata) |
-| GET | `/matches/{item_id}` | Get ranked candidate matches for a report |
-| POST | `/confirm/{lost_id}/{found_id}` | Human-confirm a match |
-
-## Training / fine-tuning the comparison head
-
-`app/model.py` includes a `train_head()` function stub. Once you've collected pairs
-of images (same object photographed twice = positive pair, different objects =
-negative pair), you can fine-tune the comparison head with **contrastive loss**.
-Start with 150-300 pairs; even a small labeled set noticeably sharpens matches
-compared to the zero-shot CLIP similarity baseline.
-
-## Roadmap
-
-- [x] Backbone + comparison head architecture (zero-shot, works immediately)
-- [x] Score fusion (image + location + time + category)
-- [x] REST API skeleton with pgvector storage
-- [ ] Object detection/cropping preprocessing (YOLOv8n) to isolate items from background
-- [ ] Collect campus dataset, fine-tune comparison head with contrastive loss
-- [ ] Learn score-fusion weights via logistic regression on confirmed matches
-- [ ] Frontend (report submission + match review UI)
-- [ ] Deploy to campus (Docker + reverse proxy)
+**Dashboard:** run `python -m traceguard.app`, then open http://127.0.0.1:5000. It accepts files up to 20 MB and is meant for local use only.
 
 ## Evaluation
+- 11 automated tests pass (Python 3.13, Windows).
+- **Normal home traffic** (2,265 packets, about 5 minutes): no alerts.
+- **CTU-13 scenario 5** from the Stratosphere lab (botnet-only, 45,853 packets, about 20 minutes): one LOW beaconing alert, not yet verified. No scan alerts.
 
-When writing up results for your report, precision@k (of the top-k suggested matches,
-how many are true positives) is a natural metric, along with mean reciprocal rank of
-the correct match among suggestions.
+**A miss worth noting:** the infected host tried 106 destinations on port 6667, and 101 never accepted. The attempts were slow (at most 8 new hosts per minute), below the horizontal scan threshold of 15 hosts in 60 seconds.
+
+These results do not measure overall detection accuracy.
+
+## Limitations
+- Misses slow scans and UDP scans.
+- Beaconing covers only new TCP connections, not long-lived connections, UDP/QUIC or heavily randomised timing.
+- Possible false positives: authorised scanners and monitoring tools (port scans), peer-to-peer apps and service outages (horizontal scans), update checks and cloud sync (beaconing).
+- Flows have no timeout.
+- The packet table is held in memory, so large captures may be a problem.
+- Thresholds and severity levels are my own starting values, not a standard.
+
+Only analyze traffic you own or have permission to inspect.
