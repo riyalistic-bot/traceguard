@@ -1,5 +1,9 @@
 # TraceGuard
 
+## Demo
+
+https://github.com/user-attachments/assets/c59af2a8-b9a4-4b4c-a4f2-357ceb14f614
+
 A Python tool that analyzes PCAP/PCAPNG files and explains suspicious network activity: **detection + evidence + explanation**. It has a command line and a local web dashboard.
 
 ## Features
