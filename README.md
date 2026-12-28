@@ -27,6 +27,7 @@ A Python tool that analyzes PCAP/PCAPNG files and explains suspicious network ac
     python -m traceguard.analyzer sample.pcap --csv packets.csv
     python -m traceguard.flows sample.pcap --csv flows.csv
     python -m pytest
+    python -m traceguard.report sample.pcap --out report.md
 
 The sample is synthetic and should produce one MEDIUM port scan alert.
 
