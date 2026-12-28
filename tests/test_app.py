@@ -16,9 +16,9 @@ def test_upload_shows_alert(tmp_path):
                        for p in range(20, 30)])
     page = post(path.read_bytes(), "scan.pcap").get_data(as_text=True)
     assert "MEDIUM: Port scan" in page
+    assert "Download report" in page and "Top destination ports" in page
 
 
 def test_rejects_bad_files():
     assert b"Choose a .pcap" in post(b"x", "notes.txt").data
     assert b"Could not read" in post(b"not a capture", "bad.pcap").data
-    

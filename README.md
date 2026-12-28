@@ -32,7 +32,7 @@ A Python tool that analyzes PCAP/PCAPNG files and explains suspicious network ac
 
 The sample is synthetic and should produce one MEDIUM port scan alert.
 
-**Dashboard:** run `python -m traceguard.app`, then open http://127.0.0.1:5000. It accepts files up to 20 MB and is meant for local use only.
+**Dashboard:** run `python -m traceguard.app`, then open http://127.0.0.1:5000. It accepts files up to 50 MB and is meant for local use only.
 
 ## Evaluation
 - 12 automated tests pass (Python 3.13, Windows).
